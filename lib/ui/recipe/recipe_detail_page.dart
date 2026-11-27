@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../models/recipe.dart';
-import '../widgets/custom_button.dart';
 
+import '../../logic/pantry_store.dart';
+import '../../models/recipe.dart';
+import '../../theme/app_theme.dart';
+import '../widgets/board.dart';
+import 'cook_mode_page.dart';
+
+/// Recipe: what you need at the chosen servings vs what your pantry has.
 class RecipeDetailPage extends StatefulWidget {
   final Recipe recipe;
 
@@ -12,234 +17,171 @@ class RecipeDetailPage extends StatefulWidget {
 }
 
 class _RecipeDetailPageState extends State<RecipeDetailPage> {
-  late int _currentServings;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentServings = widget.recipe.baseServings;
-  }
-
-  void _incrementServings() {
-    if (_currentServings < 12) {
-      setState(() {
-        _currentServings++;
-      });
-    }
-  }
-
-  void _decrementServings() {
-    if (_currentServings > 1) {
-      setState(() {
-        _currentServings--;
-      });
-    }
-  }
+  late int _servings = widget.recipe.baseServings;
 
   void _startCooking() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Starting to cook ${widget.recipe.title} for $_currentServings people!',
-        ),
-        backgroundColor: Colors.green,
-      ),
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => CookModePage(recipe: widget.recipe, servings: _servings)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final scaledIngredients = widget.recipe.getScaledIngredients(
-      _currentServings,
-    );
-    final scaledTime = widget.recipe.getScaledTime(_currentServings);
-    final totalCalories = widget.recipe.getTotalCalories(_currentServings);
+    final r = widget.recipe;
+    final store = PantryStore.instance;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FFF9),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: CustomButton.iconOnly(
-            icon: Icons.arrow_back,
-            onPressed: () => Navigator.pop(context),
-            backgroundColor: Colors.transparent,
-            iconColor: const Color(0xFF2C2C2C),
-            size: 40,
-            elevation: 0,
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final m = store.match(r, servings: _servings);
+        return Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverAppBar(
+                expandedHeight: 230,
+                pinned: true,
+                backgroundColor: AppColors.bg,
+                leading: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: IconButton.filled(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back),
+                    tooltip: 'Back',
+                    style: IconButton.styleFrom(backgroundColor: AppColors.bg, foregroundColor: AppColors.ink),
+                  ),
+                ),
+                flexibleSpace: FlexibleSpaceBar(
+                  background: Image.asset(
+                    r.image,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(color: AppColors.slat),
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                sliver: SliverList.list(
+                  children: [
+                    Text(r.title, style: AppText.display(36)),
+                    const SizedBox(height: 14),
+                    _Facts(
+                      minutes: r.getScaledTime(_servings),
+                      kcal: r.getTotalCalories(_servings),
+                      steps: r.steps.length,
+                    ),
+                    const SizedBox(height: 12),
+                    _MatchTicket(match: m, servings: _servings),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Servings', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                              Text('Amounts update below', style: TextStyle(color: AppColors.dim, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        QtyStepper(
+                          value: '$_servings ${_servings == 1 ? 'person' : 'people'}',
+                          onMinus: _servings > 1 ? () => setState(() => _servings--) : null,
+                          onPlus: _servings < 12 ? () => setState(() => _servings++) : null,
+                          minusLabel: 'Fewer servings',
+                          plusLabel: 'More servings',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    for (final c in m.checks) _IngredientLine(check: c),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
-        title: Text(
-          widget.recipe.title,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF2C2C2C),
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Recipe Image
-            Image.asset(
-              widget.recipe.image,
-              width: double.infinity,
-              height: 250,
-              fit: BoxFit.cover,
+          bottomNavigationBar: SafeArea(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+              child: FilledButton.icon(
+                onPressed: r.steps.isEmpty ? null : _startCooking,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(m.isReady ? 'Start cooking' : 'Cook anyway'),
+              ),
             ),
+          ),
+        );
+      },
+    );
+  }
+}
 
-            Padding(
-              padding: const EdgeInsets.all(16),
+class _Facts extends StatelessWidget {
+  final int minutes;
+  final int kcal;
+  final int steps;
+
+  const _Facts({required this.minutes, required this.kcal, required this.steps});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cell(String v, String l) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(v, style: AppText.display(22)),
+                const SizedBox(height: 2),
+                Text(l.toUpperCase(), style: AppText.label.copyWith(fontSize: 10)),
+              ],
+            ),
+          ),
+        );
+    const divider = SizedBox(height: 40, child: VerticalDivider(width: 1));
+    return BoardPanel(
+      padding: EdgeInsets.zero,
+      child: Row(children: [cell('$minutes', 'min'), divider, cell('$kcal', 'kcal total'), divider, cell('$steps', 'steps')]),
+    );
+  }
+}
+
+/// Ticket with punched notches: READY, or how many you're missing.
+class _MatchTicket extends StatelessWidget {
+  final RecipeMatch match;
+  final int servings;
+
+  const _MatchTicket({required this.match, required this.servings});
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = match.isReady;
+    return ClipPath(
+      clipper: const _TicketClipper(),
+      child: Container(
+        color: AppColors.panel,
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 14),
+        child: Row(
+          children: [
+            Text(
+              ready ? 'READY' : '${match.haveCount}/${match.total}',
+              style: AppText.display(38, color: ready ? AppColors.signalText : AppColors.warn),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  // Title
                   Text(
-                    widget.recipe.title,
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF2C2C2C),
-                    ),
+                    ready ? 'All ${match.total} in pantry' : 'Missing ${match.missing.length}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Serving Size Selector
-                  Card(
-                    elevation: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.people, color: Color(0xFF4CAF50)),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Servings:',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          CustomButton.iconOnly(
-                            icon: Icons.remove_circle_outline,
-                            onPressed: _decrementServings,
-                            backgroundColor: Colors.transparent,
-                            iconColor: Colors.red,
-                            size: 40,
-                            elevation: 0,
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.shade300),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '$_currentServings',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          CustomButton.iconOnly(
-                            icon: Icons.add_circle_outline,
-                            onPressed: _incrementServings,
-                            backgroundColor: Colors.transparent,
-                            iconColor: Colors.green,
-                            size: 40,
-                            elevation: 0,
-                          ),
-                        ],
-                      ),
-                    ),
+                  Text(
+                    ready ? 'for $servings ${servings == 1 ? 'serving' : 'servings'}' : match.missing.map((c) => c.ingredient.name).join(', '),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: AppColors.dim, fontSize: 12.5),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Info Cards (Time, Calories)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildInfoCard(
-                          icon: Icons.timer,
-                          label: 'Time',
-                          value: '$scaledTime min',
-                          color: Colors.blue,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _buildInfoCard(
-                          icon: Icons.local_fire_department,
-                          label: 'Calories',
-                          value: '$totalCalories kcal',
-                          color: Colors.red,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Ingredients Section
-                  const Text(
-                    'Ingredients',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF2C2C2C),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ...scaledIngredients.map((ingredient) {
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.asset(
-                            ingredient.image,
-                            width: 40,
-                            height: 40,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        title: Text(ingredient.name),
-                        trailing: Text(
-                          '${ingredient.quantity.toStringAsFixed(1)} ${ingredient.unit}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                  const SizedBox(height: 24),
-
-                  // Start Cooking Button
-                  CustomButton.iconText(
-                    icon: Icons.restaurant,
-                    text: 'Start Cooking',
-                    onPressed: _startCooking,
-                    backgroundColor: const Color(0xFF4CAF50),
-                    textColor: Colors.white,
-                    iconColor: Colors.white,
-                    width: double.infinity,
-                    height: 56,
-                    borderRadius: 12,
-                    fontSize: 18,
-                    elevation: 2,
-                  ),
-                  const SizedBox(height: 16),
                 ],
               ),
             ),
@@ -248,37 +190,67 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
       ),
     );
   }
+}
 
-  Widget _buildInfoCard({
-    required IconData icon,
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Card(
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+class _TicketClipper extends CustomClipper<Path> {
+  const _TicketClipper();
+
+  @override
+  Path getClip(Size size) {
+    const r = 9.0;
+    final body = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(AppRadius.board)));
+    final notches = Path()
+      ..addOval(Rect.fromCircle(center: Offset(0, size.height / 2), radius: r))
+      ..addOval(Rect.fromCircle(center: Offset(size.width, size.height / 2), radius: r));
+    return Path.combine(PathOperation.difference, body, notches);
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _IngredientLine extends StatelessWidget {
+  final IngredientCheck check;
+
+  const _IngredientLine({required this.check});
+
+  @override
+  Widget build(BuildContext context) {
+    final i = check.ingredient;
+    final ok = check.isEnough;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+      child: Row(
+        children: [
+          Icon(
+            ok ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 18,
+            color: ok ? AppColors.signal : AppColors.warn,
+            semanticLabel: ok ? 'In pantry' : 'Missing',
+          ),
+          const SizedBox(width: 10),
+          IngredientThumb(i, size: 32),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(i.name, style: const TextStyle(fontSize: 15)),
+                if (!ok)
+                  Text(
+                    check.have > 0 ? 'Short by ${formatQty(i, check.shortBy)}' : 'Not in pantry',
+                    style: const TextStyle(color: AppColors.warn, fontSize: 12),
+                  ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF2C2C2C),
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+          ),
+          Text(
+            formatQty(i, check.needed),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: [FontFeature.tabularFigures()]),
+          ),
+        ],
       ),
     );
   }

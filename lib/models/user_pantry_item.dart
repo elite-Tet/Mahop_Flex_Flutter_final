@@ -30,7 +30,7 @@ class UserPantryItem {
       id: map['id'] as String,
       userId: map['user_id'] as String,
       ingredientName: map['ingredient_name'] as String,
-      quantity: map['quantity'] as double,
+      quantity: (map['quantity'] as num).toDouble(),
       lastUpdated: map['last_updated'] != null
           ? DateTime.fromMillisecondsSinceEpoch(map['last_updated'] as int)
           : null,

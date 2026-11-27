@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../../theme/app_theme.dart';
 import '../Login_Register_Page/login_Page.dart';
 import '../Login_Register_Page/register_Page.dart';
-import '../widgets/custom_button.dart';
-
-
-void main() {
-  runApp(MaterialApp(debugShowCheckedModeBanner: false, home: WelcomePage()));
-}
 
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
@@ -14,84 +10,45 @@ class WelcomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF1AE965), Colors.white],
-            begin: Alignment.center,
-            end: Alignment.bottomCenter,
-            stops: [0.0, 1],
-          ),
-        ),
+      body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(100.0),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Image.asset('lib/assets/images/logo.png', height: 100),
-              SizedBox(height: 20),
-              Text(
-                "Mahop Flex",
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+              Row(
+                children: [
+                  Image.asset('lib/assets/images/logo.png', height: 36),
+                  const SizedBox(width: 10),
+                  const Text('Mahop Flex', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                ],
+              ),
+              const Spacer(),
+              Text.rich(
+                TextSpan(
+                  style: AppText.display(52),
+                  children: const [
+                    TextSpan(text: 'Cook what you '),
+                    TextSpan(text: 'already have.', style: TextStyle(color: AppColors.signalText)),
+                  ],
                 ),
               ),
-              SizedBox(height: 100),
-              Text(
-                "Welcome !",
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
+              const SizedBox(height: 16),
+              const Text(
+                'Tell Mahop Flex what is in your kitchen. It shows which recipes you can make right now and scales them for any number of people.',
+                style: TextStyle(fontSize: 16, color: AppColors.dim, height: 1.45),
               ),
-              SizedBox(height: 20),
-              Text(
-                "Best place to help with organize your pantry and cook recipes",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
+              const SizedBox(height: 32),
+              FilledButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginPage())),
+                child: const Text('Log in'),
               ),
-              SizedBox(height: 20),
-              CustomButton.text(
-                text: "Login",
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const LoginPage()),
-                  );
-                },
-                backgroundColor: Color.fromARGB(255, 22, 193, 84),
-                textColor: Colors.white,
-                width: 500,
-                height: 60,
-                fontSize: 30,
-                borderRadius: 20,
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterPage())),
+                child: const Text('Create account'),
               ),
-              SizedBox(height: 10),
-              CustomButton.text(
-                text: "Register",
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const RegisterPage()),
-                  );
-                },
-                backgroundColor: Colors.white,
-                textColor: Colors.black,
-                width: 500,
-                height: 60,
-                fontSize: 30,
-                borderRadius: 20,
-              ),
+              const SizedBox(height: 8),
             ],
           ),
         ),

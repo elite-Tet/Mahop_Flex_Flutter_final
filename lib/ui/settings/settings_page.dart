@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
+import '../widgets/board.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../../models/user.dart';
@@ -138,230 +140,91 @@ class _UserSettingState extends State<UserSetting> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FFF9),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text(
-          'Settings',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF2C2C2C),
-          ),
-        ),
-        centerTitle: true,
-      ),
-      body: _isLoading
+    final avatar = _selectedImage != null
+        ? FileImage(_selectedImage!)
+        : (_currentUser.profileImage?.isNotEmpty ?? false)
+            ? FileImage(File(_currentUser.profileImage!))
+            : null;
+
+    return SafeArea(
+      bottom: false,
+      child: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // Profile Image Section
-                  Stack(
-                    alignment: Alignment.bottomRight,
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: [
+                Text('Profile', style: AppText.display(36)),
+                const SizedBox(height: 18),
+                BoardPanel(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFF4CAF50),
-                            width: 4,
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          CircleAvatar(
+                            radius: 34,
+                            backgroundColor: AppColors.slat,
+                            backgroundImage: avatar as ImageProvider?,
+                            child: avatar == null
+                                ? Text(
+                                    _currentUser.username.isEmpty ? '?' : _currentUser.username[0].toUpperCase(),
+                                    style: AppText.display(28, color: AppColors.dim),
+                                  )
+                                : null,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
+                          Positioned(
+                            right: -6,
+                            bottom: -6,
+                            child: IconButton.filled(
+                              onPressed: _pickImage,
+                              tooltip: 'Change photo',
+                              iconSize: 16,
+                              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                              padding: EdgeInsets.zero,
+                              icon: const Icon(Icons.camera_alt),
                             ),
-                          ],
-                        ),
-                        child: CircleAvatar(
-                          radius: 70,
-                          backgroundColor: const Color(0xFFEAF8F0),
-                          backgroundImage: _selectedImage != null
-                              ? FileImage(_selectedImage!)
-                              : (_currentUser.profileImage != null &&
-                                        _currentUser.profileImage!.isNotEmpty
-                                    ? FileImage(
-                                        File(_currentUser.profileImage!),
-                                      )
-                                    : null),
-                          child:
-                              _selectedImage == null &&
-                                  (_currentUser.profileImage == null ||
-                                      _currentUser.profileImage!.isEmpty)
-                              ? const Icon(
-                                  Icons.account_circle,
-                                  size: 70,
-                                  color: Color(0xFF4CAF50),
-                                )
-                              : null,
-                        ),
+                          ),
+                        ],
                       ),
-                      GestureDetector(
-                        onTap: _pickImage,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFF4CAF50),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.2),
-                                blurRadius: 4,
-                              ),
-                            ],
-                          ),
-                          padding: const EdgeInsets.all(8),
-                          child: const Icon(
-                            Icons.camera_alt,
-                            color: Colors.white,
-                            size: 20,
-                          ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(_currentUser.username, style: AppText.display(24), overflow: TextOverflow.ellipsis),
+                            const SizedBox(height: 2),
+                            Text(_currentUser.email, style: const TextStyle(color: AppColors.dim), overflow: TextOverflow.ellipsis),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 32),
-
-                  // User Email (Read-only)
-                  Card(
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Email',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF6F6F6F),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _currentUser.email,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF2C2C2C),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // User Username (Editable)
-                  Card(
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Username',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF6F6F6F),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: _usernameController,
-                            decoration: InputDecoration(
-                              hintText: 'Enter your username',
-                              filled: true,
-                              fillColor: const Color(0xFFFDFDFD),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Save Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: _saveChanges,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4CAF50),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Save Changes',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Sign Out Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        await _authService.logout();
-                        if (mounted) {
-                          Navigator.of(context).pushNamedAndRemoveUntil(
-                            '/welcome',
-                            (route) => false,
-                          );
-                        }
-                      },
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        side: const BorderSide(
-                          color: Color(0xFF4CAF50),
-                          width: 2,
-                        ),
-                      ),
-                      child: const Text(
-                        'Sign Out',
-                        style: TextStyle(
-                          color: Color(0xFF4CAF50),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 22),
+                const SectionLabel('Username'),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _usernameController,
+                  textInputAction: TextInputAction.done,
+                  decoration: const InputDecoration(hintText: 'Enter your username'),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(onPressed: _saveChanges, child: const Text('Save changes')),
+                const SizedBox(height: 28),
+                const SectionLabel('Account'),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await _authService.logout();
+                    if (!context.mounted) return;
+                    Navigator.of(context).pushNamedAndRemoveUntil('/welcome', (route) => false);
+                  },
+                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Sign out'),
+                ),
+              ],
             ),
     );
   }

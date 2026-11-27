@@ -1,5 +1,13 @@
 import 'ingredient.dart';
 
+/// One instruction in cook mode. [minutes] adds a timer button when set.
+class RecipeStep {
+  final String text;
+  final int? minutes;
+
+  const RecipeStep(this.text, {this.minutes});
+}
+
 class Recipe {
   final String id;
   final String title;
@@ -8,6 +16,7 @@ class Recipe {
   final int baseServings;
   final int timeMinutes;
   final int caloriesPerServing;
+  final List<RecipeStep> steps;
 
   Recipe({
     required this.id,
@@ -17,6 +26,7 @@ class Recipe {
     this.baseServings = 2,
     this.timeMinutes = 30,
     this.caloriesPerServing = 300,
+    this.steps = const [],
   });
 
   // Scale ingredient quantities based on target servings
@@ -46,17 +56,12 @@ class Recipe {
     return caloriesPerServing * targetServings;
   }
 
-  // Calculate recipe match percentage based on available ingredients
-  double getMatchPercentage(List<String> availableIngredients) {
+  // Percentage of this recipe's ingredients found in [availableIngredientIds].
+  // Matches on ingredient id so display-name casing can't break it.
+  double getMatchPercentage(Set<String> availableIngredientIds) {
     if (ingredients.isEmpty) return 0.0;
-
-    int matchCount = 0;
-    for (var ingredient in ingredients) {
-      if (availableIngredients.contains(ingredient.name)) {
-        matchCount++;
-      }
-    }
-
+    final matchCount =
+        ingredients.where((i) => availableIngredientIds.contains(i.id)).length;
     return (matchCount / ingredients.length) * 100;
   }
 

@@ -13,6 +13,22 @@ class Ingredient {
     required this.image,
   });
 
+  /// Short unit for display ("grams" -> "g").
+  String get shortUnit => unit == 'grams' ? 'g' : unit;
+
+  /// True for things you count (eggs, slices) rather than weigh or pour.
+  bool get isCounted => unit == 'pcs' || unit == 'slices';
+
+  /// How much one tap of +/- changes the pantry amount, in this unit.
+  double get pantryStep {
+    if (isCounted) return 1;
+    if (unit == 'ml') return 50;
+    // grams: small step for things used by the spoonful
+    return quantity <= 25 ? 10 : (quantity <= 100 ? 25 : 50);
+  }
+
+  bool get hasImage => image.isNotEmpty;
+
   // Convert to Map for database INSERT
   Map<String, dynamic> toMap() {
     return {

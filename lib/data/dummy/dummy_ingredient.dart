@@ -85,7 +85,7 @@ final Ingredient rice = Ingredient(
   name: 'Rice',
   unit: 'grams',
   quantity: 200,
-  image: 'lib/assets/images/flour.png',
+  image: '',
 );
 
 final Ingredient cheese = Ingredient(
@@ -93,7 +93,7 @@ final Ingredient cheese = Ingredient(
   name: 'Cheese',
   unit: 'grams',
   quantity: 100,
-  image: 'lib/assets/images/cream.png',
+  image: '',
 );
 
 final Ingredient bread = Ingredient(
@@ -101,9 +101,10 @@ final Ingredient bread = Ingredient(
   name: 'Bread',
   unit: 'slices',
   quantity: 4,
-  image: 'lib/assets/images/flour.png',
+  image: 'lib/assets/images/pngtree-bakery-bread-milky-plain-white-bread-png-image_14566757.png',
 );
 
+// Rice and Cheese have no photo yet: the UI shows a letter tile.
 // List of all available ingredients for the pantry
 final List<Ingredient> allIngredients = [
   eggs,

@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 import '../widgets/custom_button.dart';
 import 'login_Page.dart';
 import '../../services/auth_service.dart';
 import '../../tab/tab_page.dart';
 
-void main() {
-  runApp(
-    const MaterialApp(debugShowCheckedModeBanner: false, home: RegisterPage()),
-  );
-}
 
 // Stateful Widget for managing state
 class RegisterPage extends StatefulWidget {
@@ -175,7 +171,7 @@ class RegisterForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.bg,
       body: Stack(
         children: [
           // Top-left back button
@@ -204,15 +200,7 @@ class RegisterForm extends StatelessWidget {
             child: Container(
               width: double.infinity,
               decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF1AE965),
-                    Color.fromARGB(255, 176, 255, 199),
-                  ],
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  stops: [0.7, 1.0],
-                ),
+                color: AppColors.panel,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(60),
                   topRight: Radius.circular(60),
@@ -423,17 +411,17 @@ class RegisterForm extends StatelessWidget {
                         const SizedBox(height: 30),
                         isLoading
                             ? const CircularProgressIndicator(
-                                color: Colors.white,
+                                color: AppColors.signal,
                               )
                             : CustomButton.text(
                                 text: "Register",
                                 onPressed: onRegisterPressed,
-                                backgroundColor: const Color(0xFF1AE965),
+                                backgroundColor: AppColors.signal,
                                 textColor: Colors.white,
                                 width: 250,
                                 height: 60,
-                                borderRadius: 20,
-                                elevation: 8,
+                                borderRadius: AppRadius.control,
+                                elevation: 0,
                               ),
                       ],
                     ),
@@ -458,7 +446,7 @@ class RegisterForm extends StatelessWidget {
                   onPressed: onLoginPressed,
                   child: const Text(
                     "Login",
-                    style: TextStyle(color: Colors.white, fontSize: 16),
+                    style: TextStyle(color: AppColors.signalText, fontWeight: FontWeight.w700, fontSize: 16),
                   ),
                 ),
               ],

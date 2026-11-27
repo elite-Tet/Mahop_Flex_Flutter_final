@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../logic/pantry_store.dart';
 import '../ui/main/main_screen.dart';
 import '../ui/pantry/pantry_page.dart';
 import '../ui/settings/settings_page.dart';
@@ -13,35 +15,43 @@ class BottomNavTab extends StatefulWidget {
 class _BottomNavTabState extends State<BottomNavTab> {
   int _currentIndex = 0;
 
-  // List of pages for each tab
-  final List<Widget> _pages = [
-    const MainScreen(), // Home
-    const PantryPage(), // Pantry (+ button)
-    const UserSetting(), // Settings
-  ];
-
-  void _onTabTapped(int index) {
-    setState(() {
-      _currentIndex = index;
-    });
+  @override
+  void initState() {
+    super.initState();
+    // Load once for the signed-in user; Cook and Pantry both listen to it.
+    PantryStore.instance.load();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: const Color.fromARGB(255, 20, 102, 57),
-        currentIndex: _currentIndex,
-        onTap: _onTabTapped,
-        selectedItemColor: const Color.fromARGB(255, 255, 255, 255),
-        unselectedItemColor: const Color.fromARGB(255, 0, 0, 0),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.add_box), label: 'Pantry'),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings),
-            label: 'Settings',
+      // IndexedStack keeps each tab's scroll position and search text.
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          MainScreen(onOpenPantry: () => setState(() => _currentIndex = 1)),
+          const PantryPage(),
+          const UserSetting(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (i) => setState(() => _currentIndex = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.soup_kitchen_outlined),
+            selectedIcon: Icon(Icons.soup_kitchen),
+            label: 'Cook',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.kitchen_outlined),
+            selectedIcon: Icon(Icons.kitchen),
+            label: 'Pantry',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
           ),
         ],
       ),

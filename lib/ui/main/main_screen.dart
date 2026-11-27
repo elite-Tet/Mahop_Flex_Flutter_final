@@ -1,54 +1,45 @@
 import 'package:flutter/material.dart';
-import '../../models/recipe.dart';
-import '../../models/user.dart';
-import '../../data/dummy/dummy_recipe.dart';
-import '../../ui/recipe/recipe_detail_page.dart';
-import '../../services/auth_service.dart';
-import '../../data/database/database_helper.dart';
 
+import '../../data/database/database_helper.dart';
+import '../../logic/pantry_store.dart';
+import '../../services/auth_service.dart';
+import '../../theme/app_theme.dart';
+import '../recipe/recipe_detail_page.dart';
+import '../widgets/board.dart';
+
+enum _Filter { all, ready, needOne }
+
+/// Cook tab: every recipe, sorted by how much of it your pantry covers.
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  final VoidCallback? onOpenPantry;
+
+  const MainScreen({super.key, this.onOpenPantry});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  List<Recipe> _filteredRecipes = [];
-  bool _hasSearched = false;
+  final _searchController = TextEditingController();
+  final _store = PantryStore.instance;
+  String _query = '';
+  _Filter _filter = _Filter.all;
+  String? _username;
 
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(_searchRecipes);
-  }
-
-  void _searchRecipes() {
-    final query = _searchController.text.toLowerCase().trim();
-
-    setState(() {
-      _hasSearched = query.isNotEmpty;
-      _filteredRecipes = query.isEmpty
-          ? []
-          : dummyRecipes
-                .where((recipe) => recipe.title.toLowerCase().contains(query))
-                .toList();
+    _loadUser(); // once, not on every rebuild
+    _searchController.addListener(() {
+      setState(() => _query = _searchController.text.trim().toLowerCase());
     });
   }
 
-  Future<User?> _getCurrentUser() async {
-    try {
-      final authService = AuthService.instance;
-      final dbHelper = DatabaseHelper.instance;
-      final userId = await authService.getCurrentUserId();
-      if (userId != null) {
-        return await dbHelper.getUserById(userId);
-      }
-    } catch (e) {
-      print('Error getting current user: $e');
-    }
-    return null;
+  Future<void> _loadUser() async {
+    final id = await AuthService.instance.getCurrentUserId();
+    if (id == null) return;
+    final user = await DatabaseHelper.instance.getUserById(id);
+    if (mounted && user != null) setState(() => _username = user.username);
   }
 
   @override
@@ -57,239 +48,165 @@ class _MainScreenState extends State<MainScreen> {
     super.dispose();
   }
 
-  Widget _popularRecipeCard(Recipe recipe) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => RecipeDetailPage(recipe: recipe),
-          ),
-        );
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFFFDFDFD),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(16),
-              ),
-              child: Image.asset(
-                recipe.image,
-                height: 80,
-                width: double.maxFinite,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
-                    Container(height: 80, color: const Color(0xFFEAEAEA)),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(4),
-              child: Text(
-                recipe.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2C2C2C),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  List<RecipeMatch> _visible() {
+    return _store.rankedMatches().where((m) {
+      final r = m.recipe;
+      final matchesQuery = _query.isEmpty ||
+          r.title.toLowerCase().contains(_query) ||
+          r.ingredients.any((i) => i.name.toLowerCase().contains(_query));
+      final matchesFilter = switch (_filter) {
+        _Filter.all => true,
+        _Filter.ready => m.isReady,
+        _Filter.needOne => m.missing.length == 1,
+      };
+      return matchesQuery && matchesFilter;
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FFF9),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: Row(
-          children: [
-            Image.asset('lib/assets/images/logo.png', height: 32),
-            const Expanded(
-              child: Text(
-                'Mahop Flex',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2C2C2C),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          GestureDetector(
-            onTap: () {
-              Navigator.pushNamed(context, '/settings');
-            },
-            child: const Icon(
-              Icons.account_circle_outlined,
-              size: 36,
-              color: Color(0xFF2C2C2C),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFF8FFF9), Color(0xFFEAF8F0)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return SafeArea(
+      bottom: false,
+      child: ListenableBuilder(
+        listenable: _store,
+        builder: (context, _) {
+          final ready = _store.readyCount;
+          final list = _visible();
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
-              FutureBuilder<User?>(
-                future: _getCurrentUser(),
-                builder: (context, snapshot) {
-                  String greeting = 'Good morning!';
-                  if (snapshot.hasData && snapshot.data != null) {
-                    greeting = 'Good morning, ${snapshot.data!.username}!';
-                  }
-                  return Text(
-                    greeting,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF2ECC71),
-                    ),
-                  );
-                },
+              Text(
+                _username == null ? timeOfDayGreeting() : '${timeOfDayGreeting()}, $_username',
+                style: const TextStyle(color: AppColors.dim, fontSize: 14),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Get ready to cook?',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2C2C2C),
+              Text.rich(
+                TextSpan(
+                  style: AppText.display(34),
+                  children: ready == 0
+                      ? const [TextSpan(text: 'Add a few things to your pantry.')]
+                      : [
+                          const TextSpan(text: 'You can cook '),
+                          TextSpan(text: '$ready', style: const TextStyle(color: AppColors.signalText)),
+                          TextSpan(text: ready == 1 ? ' dish now.' : ' dishes now.'),
+                        ],
                 ),
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: _searchController,
-                decoration: InputDecoration(
-                  hintText: 'Search recipes...',
-                  prefixIcon: const Icon(Icons.search),
-                  filled: true,
-                  fillColor: const Color(0xFFFDFDFD),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  hintText: 'Search recipes or ingredients',
+                  prefixIcon: Icon(Icons.search),
                 ),
               ),
-              const SizedBox(height: 24),
-              if (!_hasSearched) ...[
-                const Text(
-                  'Popular Recipes',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF2C2C2C),
-                  ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  _chip('All', _Filter.all),
+                  _chip('Ready', _Filter.ready),
+                  _chip('Need 1', _Filter.needOne),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (list.isEmpty)
+                _empty()
+              else
+                BoardPanel(
+                  child: Column(children: [for (final m in list) _RecipeRow(match: m)]),
                 ),
-                const SizedBox(height: 12),
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 2,
-                  childAspectRatio: 0.7,
-                  children: dummyRecipes
-                      .map((recipe) => _popularRecipeCard(recipe))
-                      .toList(),
-                ),
-                const SizedBox(height: 24),
-              ],
-              if (_hasSearched)
-                _filteredRecipes.isEmpty
-                    ? const Center(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 20),
-                          child: Text(
-                            'No recipes found',
-                            style: TextStyle(color: Color(0xFF6F6F6F)),
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _filteredRecipes.length,
-                        itemBuilder: (context, index) {
-                          final recipe = _filteredRecipes[index];
-                          return GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      RecipeDetailPage(recipe: recipe),
-                                ),
-                              );
-                            },
-                            child: Card(
-                              color: const Color(0xFFFDFDFD),
-                              elevation: 3,
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                title: Text(
-                                  recipe.title,
-                                  style: const TextStyle(
-                                    color: Color(0xFF2C2C2C),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  recipe.ingredients
-                                      .map(
-                                        (i) =>
-                                            '${i.name} (${i.quantity} ${i.unit})',
-                                      )
-                                      .join(', '),
-                                  style: const TextStyle(
-                                    color: Color(0xFF6F6F6F),
-                                  ),
-                                ),
-                                trailing: const Icon(
-                                  Icons.arrow_forward_ios,
-                                  size: 16,
-                                  color: Color(0xFF6F6F6F),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
             ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chip(String label, _Filter f) {
+    final on = _filter == f;
+    return ChoiceChip(
+      label: Text(label),
+      selected: on,
+      showCheckmark: false,
+      onSelected: (_) => setState(() => _filter = f),
+      selectedColor: AppColors.signal,
+      backgroundColor: AppColors.slat,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.chip)),
+      labelStyle: TextStyle(fontWeight: FontWeight.w600, color: on ? Colors.white : AppColors.ink),
+    );
+  }
+
+  Widget _empty() {
+    final searching = _query.isNotEmpty;
+    return BoardPanel(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(searching ? 'No recipes match "$_query".' : 'Nothing here yet.', style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(
+            searching ? 'Try an ingredient name, like "eggs".' : 'Add what you have in the Pantry tab to see what you can cook.',
+            style: const TextStyle(color: AppColors.dim),
           ),
+          if (!searching && widget.onOpenPantry != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(onPressed: widget.onOpenPantry, child: const Text('Open pantry')),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RecipeRow extends StatelessWidget {
+  final RecipeMatch match;
+
+  const _RecipeRow({required this.match});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = match.recipe;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.board - 4),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => RecipeDetailPage(recipe: r)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: Image.asset(
+                r.image,
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(width: 56, height: 56, color: AppColors.slat),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(r.title, style: AppText.display(19), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${r.timeMinutes} min · ${r.caloriesPerServing} kcal',
+                    style: const TextStyle(color: AppColors.dim, fontSize: 12.5),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            MatchChip(match),
+          ],
         ),
       ),
     );
